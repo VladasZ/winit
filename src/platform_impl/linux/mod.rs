@@ -615,6 +615,7 @@ impl Window {
     #[inline]
     pub fn theme(&self) -> Option<Theme> {
         x11_or_wayland!(match self; Window(window) => window.theme())
+            .or_else(common::theme::system_theme)
     }
 
     pub fn set_content_protected(&self, protected: bool) {

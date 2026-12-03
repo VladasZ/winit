@@ -1377,8 +1377,9 @@ impl Window {
     ///
     /// ## Platform-specific
     ///
-    /// - **iOS / Android / x11 / Orbital:** Unsupported.
-    /// - **Wayland:** Only returns theme overrides.
+    /// - **iOS / Android / Orbital:** Unsupported.
+    /// - **X11 / Wayland:** Returns the theme set with [`Window::set_theme`], or else the
+    ///   `color-scheme` that the XDG desktop portal serves over D-Bus.
     #[inline]
     pub fn theme(&self) -> Option<Theme> {
         let _span = tracing::debug_span!("winit::Window::theme",).entered();

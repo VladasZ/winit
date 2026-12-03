@@ -393,7 +393,9 @@ pub enum WindowEvent {
     ///
     /// ## Platform-specific
     ///
-    /// - **iOS / Android / X11 / Wayland / Orbital:** Unsupported.
+    /// - **iOS / Android / Orbital:** Unsupported.
+    /// - **X11 / Wayland:** Reports a change of the `color-scheme` that the XDG desktop portal
+    ///   serves over D-Bus.
     ThemeChanged(Theme),
 
     /// The window has been occluded (completely hidden from view).

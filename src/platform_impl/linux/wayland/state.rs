@@ -23,6 +23,8 @@ use sctk::shm::slot::SlotPool;
 use sctk::shm::{Shm, ShmHandler};
 use sctk::subcompositor::SubcompositorState;
 
+use crate::event::WindowEvent;
+use crate::platform_impl::common::theme;
 use crate::platform_impl::wayland::event_loop::sink::EventSink;
 use crate::platform_impl::wayland::output::MonitorHandle;
 use crate::platform_impl::wayland::seat::{
@@ -248,6 +250,19 @@ impl WinitState {
         };
 
         updates[pos].close_window = true;
+    }
+
+    /// Tells the windows that follow the theme of the desktop that it changed.
+    pub fn system_theme_changed(&mut self) {
+        let Some(theme) = theme::system_theme() else {
+            return;
+        };
+        for (window_id, window) in self.windows.get_mut().iter() {
+            if window.lock().unwrap().theme().is_none() {
+                self.events_sink.push_window_event(WindowEvent::ThemeChanged(theme), *window_id);
+            }
+        }
+        self.dispatched_events = true;
     }
 }
 

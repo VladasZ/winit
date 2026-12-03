@@ -29,6 +29,7 @@ use crate::error::{EventLoopError, OsError as RootOsError};
 use crate::event::{Event, StartCause, WindowEvent};
 use crate::event_loop::{ActiveEventLoop as RootAEL, ControlFlow, DeviceEvents, EventLoopClosed};
 use crate::platform::pump_events::PumpStatus;
+use crate::platform_impl::common::theme;
 use crate::platform_impl::common::xkb::Context;
 use crate::platform_impl::platform::{min_timeout, WindowId};
 use crate::platform_impl::{
@@ -148,6 +149,7 @@ pub struct EventLoop<T: 'static> {
     redraw_receiver: PeekableReceiver<WindowId>,
     user_receiver: PeekableReceiver<T>,
     activation_receiver: PeekableReceiver<ActivationToken>,
+    theme_receiver: PeekableReceiver<()>,
     user_sender: Sender<T>,
 
     /// The current state of the event loop.
@@ -278,6 +280,14 @@ impl<T: 'static> EventLoop<T> {
         // Create a channel for sending user events.
         let (user_sender, user_channel) = mpsc::channel();
 
+        let (theme_sender, theme_channel) = mpsc::channel();
+        let theme_sender = WakeSender { sender: theme_sender, waker: waker.clone() };
+        theme::watch(move || {
+            if let Err(error) = theme_sender.send(()) {
+                tracing::debug!("no event loop for the system theme: {error}");
+            }
+        });
+
         let xkb_context =
             Context::from_x11_xkb(xconn.xcb_connection().get_raw_xcb_connection()).unwrap();
 
@@ -362,6 +372,7 @@ impl<T: 'static> EventLoop<T> {
             redraw_receiver: PeekableReceiver::from_recv(redraw_channel),
             activation_receiver: PeekableReceiver::from_recv(activation_token_channel),
             user_receiver: PeekableReceiver::from_recv(user_channel),
+            theme_receiver: PeekableReceiver::from_recv(theme_channel),
             user_sender,
             state: EventLoopState { x11_readiness: Readiness::EMPTY },
         }
@@ -438,6 +449,7 @@ impl<T: 'static> EventLoop<T> {
         self.event_processor.poll()
             || self.user_receiver.has_incoming()
             || self.redraw_receiver.has_incoming()
+            || self.theme_receiver.has_incoming()
     }
 
     pub fn poll_events_with_timeout<F>(&mut self, mut timeout: Option<Duration>, mut callback: F)
@@ -551,6 +563,11 @@ impl<T: 'static> EventLoop<T> {
             }
         }
 
+        if self.theme_receiver.try_recv().is_ok() {
+            while self.theme_receiver.try_recv().is_ok() {}
+            self.send_system_theme(callback);
+        }
+
         // Empty the redraw requests
         {
             let mut windows = HashSet::new();
@@ -571,6 +588,34 @@ impl<T: 'static> EventLoop<T> {
         // This is always the last event we dispatch before poll again
         {
             callback(Event::AboutToWait, &self.event_processor.target);
+        }
+    }
+
+    /// Tells the windows that follow the theme of the desktop that it changed.
+    fn send_system_theme<F>(&mut self, callback: &mut F)
+    where
+        F: FnMut(Event<T>, &RootAEL),
+    {
+        let Some(theme) = theme::system_theme() else {
+            return;
+        };
+        let window_target = EventProcessor::window_target(&self.event_processor.target);
+        // Collected first, the callback may open a window and borrow the map.
+        let window_ids: Vec<WindowId> = window_target
+            .windows
+            .borrow()
+            .iter()
+            .filter(|(_, window)| window.upgrade().is_some_and(|window| window.theme().is_none()))
+            .map(|(window_id, _)| *window_id)
+            .collect();
+        for window_id in window_ids {
+            callback(
+                Event::WindowEvent {
+                    window_id: crate::window::WindowId(window_id),
+                    event: WindowEvent::ThemeChanged(theme),
+                },
+                &self.event_processor.target,
+            );
         }
     }
 

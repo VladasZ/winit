@@ -15,9 +15,9 @@ use core_foundation::runloop::{
     CFRunLoopObserverCreate, CFRunLoopObserverRef, CFRunLoopSourceContext, CFRunLoopSourceCreate,
     CFRunLoopSourceInvalidate, CFRunLoopSourceRef, CFRunLoopSourceSignal, CFRunLoopWakeUp,
 };
-use objc2::rc::Retained;
 #[cfg(feature = "ios-attach")]
 use objc2::msg_send;
+use objc2::rc::Retained;
 use objc2::{msg_send_id, ClassType};
 #[cfg(feature = "ios-attach")]
 use objc2_foundation::NSInteger;

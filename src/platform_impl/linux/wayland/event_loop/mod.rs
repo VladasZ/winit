@@ -26,6 +26,7 @@ use crate::error::{EventLoopError, OsError as RootOsError};
 use crate::event::{Event, InnerSizeWriter, StartCause, WindowEvent};
 use crate::event_loop::{ActiveEventLoop as RootActiveEventLoop, ControlFlow, DeviceEvents};
 use crate::platform::pump_events::PumpStatus;
+use crate::platform_impl::common::theme;
 use crate::platform_impl::platform::min_timeout;
 use crate::platform_impl::{
     ActiveEventLoop as PlatformActiveEventLoop, OsError, PlatformCustomCursor,
@@ -135,6 +136,22 @@ impl<T: 'static> EventLoop<T> {
             })
             .map_err(|error| error.error);
         map_err!(result, WaylandError::Calloop)?;
+
+        let (theme_sender, theme_channel) = calloop::channel::channel();
+        let result = event_loop
+            .handle()
+            .insert_source(theme_channel, move |event, _, winit_state: &mut WinitState| {
+                if let calloop::channel::Event::Msg(()) = event {
+                    winit_state.system_theme_changed();
+                }
+            })
+            .map_err(|error| error.error);
+        map_err!(result, WaylandError::Calloop)?;
+        theme::watch(move || {
+            if let Err(error) = theme_sender.send(()) {
+                tracing::debug!("no event loop for the system theme: {error}");
+            }
+        });
 
         // An event's loop awakener to wake up for window events from winit's windows.
         let (event_loop_awakener, event_loop_awakener_source) = map_err!(

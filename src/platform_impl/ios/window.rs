@@ -11,9 +11,9 @@ use objc2::ffi::objc_disposeClassPair;
 use objc2::rc::Retained;
 #[cfg(feature = "ios-attach")]
 use objc2::rc::Weak;
+use objc2::runtime::{AnyObject, NSObject};
 #[cfg(feature = "ios-attach")]
 use objc2::Message;
-use objc2::runtime::{AnyObject, NSObject};
 use objc2::{class, declare_class, msg_send, msg_send_id, mutability, ClassType, DeclaredClass};
 use objc2_foundation::{
     CGFloat, CGPoint, CGRect, CGSize, MainThreadBound, MainThreadMarker, NSObjectProtocol,

@@ -144,6 +144,7 @@ If your PR makes notable changes to Winit's features, please update this section
 * X11 Window Class
 * X11 Override Redirect Flag
 * GTK Theme Variant
+* System theme and its changes from the XDG desktop portal
 * Base window size
 * Setting the X11 parent window
 

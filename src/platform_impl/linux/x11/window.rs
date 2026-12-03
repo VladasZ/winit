@@ -63,6 +63,7 @@ pub struct SharedState {
     pub has_focus: bool,
     // Use `Option` to not apply hittest logic when it was never requested.
     pub cursor_hittest: Option<bool>,
+    pub theme: Option<Theme>,
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -101,6 +102,7 @@ impl SharedState {
             base_size: None,
             has_focus: false,
             cursor_hittest: None,
+            theme: window_attributes.preferred_theme,
         })
     }
 }
@@ -649,6 +651,7 @@ impl UnownedWindow {
 
     #[inline]
     pub fn set_theme(&self, theme: Option<Theme>) {
+        self.shared_state_lock().theme = theme;
         self.set_theme_inner(theme).expect("Failed to change window theme").ignore_error();
 
         self.xconn.flush_requests().expect("Failed to change window theme");
@@ -1903,7 +1906,7 @@ impl UnownedWindow {
 
     #[inline]
     pub fn theme(&self) -> Option<Theme> {
-        None
+        self.shared_state_lock().theme
     }
 
     pub fn set_content_protected(&self, _protected: bool) {}
