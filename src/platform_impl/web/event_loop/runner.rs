@@ -583,6 +583,12 @@ impl Shared {
 
     fn handle_unload(&self) {
         self.exit();
+        // A JS exception thrown through a handler skips the drop of its borrow,
+        // so the runner stays borrowed for good and a borrow here panics. A
+        // runner that a handler still holds exits when that handler returns.
+        if self.0.runner.try_borrow_mut().is_err() {
+            return;
+        }
         self.apply_control_flow();
         // We don't call `handle_loop_destroyed` here because we don't need to
         // perform cleanup when the web browser is going to destroy the page.
